@@ -51,6 +51,7 @@ function App() {
     return () => ws.close();
   }, []);
 
+
   // Déterminer le statut visuel
   const status = latest
     ? latest.value < 20
@@ -137,7 +138,7 @@ function App() {
 
         {/* INFORMATIONS */}
         <div>
-          <h2>État du sol :</h2>
+          <h2>État du Sol :</h2>
           {latest ? (
             <>
               <p>
