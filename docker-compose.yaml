@@ -1,0 +1,46 @@
+version: '3.9'
+
+services:
+
+  api:
+    build: ./backend
+    container_name: api
+    ports:
+      - "3000:3000"
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: sensors
+      SERIAL_PORT: /dev/ttyACM1   # à adapter selon ta machine
+    depends_on:
+      - db
+    restart: unless-stopped
+    # Si tu veux utiliser le port série dans Docker, ajoute :
+    devices:
+      - "/dev/ttyACM1:/dev/ttyACM1"
+
+  db:
+    image: postgres:14
+    container_name: postgres
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: sensors
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:

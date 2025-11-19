@@ -8,8 +8,19 @@ int redPin = 9;
 int greenPin = 10;
 int bluePin = 11;
 
-// LED d'arrosage (simulation pompe)
-int pumpLed = 3;
+// Relais (signal connecté sur A1)
+int relayPin = A1;
+// Certains modules relais sont "active LOW" (S à LOW active le relais).
+// Configurez ci-dessous selon votre module. Par défaut on met true (typique des modules 5V).
+const bool relayActiveLow = true;
+bool relayState = false; // false = off, true = on (sens logique humain)
+
+// Active ou désactive le relais en tenant compte de la logique (active-low ou active-high)
+void setRelay(bool on) {
+  relayState = on;
+  int level = (on ? (relayActiveLow ? LOW : HIGH) : (relayActiveLow ? HIGH : LOW));
+  digitalWrite(relayPin, level);
+}
 
 // Buzzer (utiliser une pin différente de la pompe)
 int buzzerPin = 8;
@@ -27,11 +38,11 @@ void setup() {
   pinMode(greenPin, OUTPUT);
   pinMode(bluePin, OUTPUT);
 
-  pinMode(pumpLed, OUTPUT);
+  pinMode(relayPin, OUTPUT);
   pinMode(buzzerPin, OUTPUT);
 
   // Etat initial
-  digitalWrite(pumpLed, LOW);
+  setRelay(false);
   digitalWrite(buzzerPin, LOW);
 }
 
@@ -78,8 +89,9 @@ void loop() {
   // --- Gestion de l’état du sol et du buzzer ---
   if (humidityPercent < seuilBas) {
     // Sol trop sec : alerte buzzer + arrosage
-    setColor(255, 0, 0);         // Rouge
-    digitalWrite(pumpLed, HIGH); // Arrosage activé
+    setColor(255, 0, 0);           // Rouge
+    // Activer le relais pour la pompe
+    setRelay(true);                // Arrosage activé
 
     // Alerte : 3 bips courts
     for (int i = 0; i < 3; ++i) {
@@ -91,22 +103,25 @@ void loop() {
   }
   else if (humidityPercent <= seuilHaut) {
     // Entre les seuils : mélodie (indique état correct)
-    setColor(0, 255, 0);         // Vert
-    digitalWrite(pumpLed, LOW);  // Arrosage OFF
+  setColor(0, 255, 0);           // Vert
+  setRelay(false);               // Arrosage OFF
+    // activation du module
 
     playMelody();
   }
   else {
     // Trop humide : pas de buzzer
-    setColor(0, 0, 255);         // Bleu
-    digitalWrite(pumpLed, LOW);
+  setColor(0, 0, 255);           // Bleu
+  setRelay(false);
     noTone(buzzerPin);
     digitalWrite(buzzerPin, LOW);
   }
 
-  // Envoi JSON vers Node.js
+  // Envoi JSON vers Node.js (ajout de l'état du relais)
   Serial.print("{\"sensor\":\"humidity\", \"value\": ");
   Serial.print(humidityPercent);
+  Serial.print(", \"relay\": ");
+  if (relayState) Serial.print("true"); else Serial.print("false");
   Serial.println("}");
 
   delay(1000);
