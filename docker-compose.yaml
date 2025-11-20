@@ -29,7 +29,6 @@ services:
       - "3000:3000"
     devices:
       - "/dev/ttyACM1:/dev/ttyACM1"
-
   frontend:
     build: ./frontend
     container_name: frontend
