@@ -13,46 +13,50 @@ import {
 } from "react-circular-progressbar";
 import "react-circular-progressbar/dist/styles.css";
 
-// Enregistrement Chart.js
 ChartJS.register(LineElement, CategoryScale, LinearScale, PointElement);
 
 function App() {
   const [latest, setLatest] = useState(null);
   const [history, setHistory] = useState([]);
+  const [weather, setWeather] = useState(null);
 
-  // Charger l'historique au démarrage
+  const API_KEY = "287df712c295e7998523c476679f8992";
+
+  // Charger l'historique
   useEffect(() => {
     fetch("http://localhost:3000/api/data")
       .then((res) => res.json())
       .then((data) => {
         setHistory(data.reverse());
         if (data.length > 0) setLatest(data[data.length - 1]);
-      })
-      .catch((err) => console.error("Erreur fetch /api/data", err));
+      });
   }, []);
 
-  // WebSocket temps réel
+  // WebSocket
   useEffect(() => {
     const ws = new WebSocket("ws://localhost:3000");
 
     ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data);
-        if (msg.type === "new_value") {
-          const row = msg.payload;
-          setLatest(row);
-          setHistory((prev) => [...prev, row].slice(-50));
-        }
-      } catch (err) {
-        console.error("Erreur WS", err);
+      const msg = JSON.parse(event.data);
+      if (msg.type === "new_value") {
+        setLatest(msg.payload);
+        setHistory((prev) => [...prev, msg.payload].slice(-50));
       }
     };
-
-    return () => ws.close();
   }, []);
 
+  // Statistiques
+  const stats = {
+    min: history.length ? Math.min(...history.map((h) => h.value)) : 0,
+    max: history.length ? Math.max(...history.map((h) => h.value)) : 0,
+    avg: history.length
+      ? Math.round(
+          history.reduce((s, v) => s + v.value, 0) / history.length
+        )
+      : 0,
+  };
 
-  // Déterminer le statut visuel
+  // Status
   const status = latest
     ? latest.value < 20
       ? "danger"
@@ -64,17 +68,51 @@ function App() {
     : "unknown";
 
   const statusColors = {
-    danger: "#d9534f",
-    warning: "#f0ad4e",
-    good: "#5cb85c",
-    wet: "#0275d8",
+    danger: "#e63946",
+    warning: "#ffb703",
+    good: "#40916c",
+    wet: "#0077b6",
     unknown: "#999",
   };
+
+  // Météo
+  useEffect(() => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude),
+      () => fetchWeatherCity("Le Havre")
+    );
+  }, []);
+
+  const fetchWeather = async (lat, lon) => {
+    const res = await fetch(
+      `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric&lang=fr`
+    );
+    setWeather(formatWeather(await res.json()));
+  };
+
+  const fetchWeatherCity = async (city) => {
+    const res = await fetch(
+      `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${API_KEY}&units=metric&lang=fr`
+    );
+    setWeather(formatWeather(await res.json()));
+  };
+
+  const formatWeather = (data) => ({
+    city: data.name,
+    temperature: Math.round(data.main.temp),
+    humidity: data.main.humidity,
+    wind: Math.round(data.wind.speed),
+    icon: data.weather[0].icon,
+    description: data.weather[0].description,
+  });
 
   // Graphique
   const chartData = {
     labels: history.map((h) =>
-      new Date(h.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+      new Date(h.created_at).toLocaleTimeString("fr-FR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
     ),
     datasets: [
       {
@@ -90,96 +128,197 @@ function App() {
 
   const chartOptions = {
     responsive: true,
-    scales: {
-      y: { min: 0, max: 100 },
-    },
+    scales: { y: { min: 0, max: 100 } },
   };
 
   return (
-    <div style={{
-      fontFamily: "Roboto, sans-serif",
-      padding: "20px",
-      maxWidth: "900px",
-      margin: "0 auto",
-    }}>
+    <div style={styles.page}>
+      {/* NAVBAR */}
+      <nav style={styles.navbar}>
+        <h1 style={styles.navTitle}>🌱 SOS Plante – Dashboard</h1>
+      </nav>
 
-      {/* HEADER */}
-      <h1 style={{ textAlign: "center", fontSize: "2.5rem", color: "#2d6a4f" }}>
-        🌱 SOS Plante en Détresse 🌱
-      </h1>
-      <p style={{ textAlign: "center", color: "#555" }}>
-        Surveillance automatique de l'humidité du sol en temps réel
-      </p>
+      {/* GRID PRINCIPALE */}
+      <div style={styles.grid}>
 
-      {/* SECTION ÉTAT ACTUEL */}
-      <div style={{
-        marginTop: "20px",
-        padding: "20px",
-        borderRadius: "15px",
-        backgroundColor: "#f8fdf6",
-        border: `3px solid ${statusColors[status]}`,
-        display: "flex",
-        alignItems: "center",
-        gap: "30px",
-      }}>
-        
-        {/* JAUGE CIRCULAIRE */}
-        <div style={{ width: "150px" }}>
-          <CircularProgressbar
-            value={latest ? latest.value : 0}
-            text={`${latest ? latest.value : "--"}%`}
-            styles={buildStyles({
-              pathColor: statusColors[status],
-              textColor: "#333",
-              trailColor: "#eee",
-            })}
-          />
+        {/* ÉTAT DU SOL */}
+        <div style={{ ...styles.card, borderLeft: `5px solid ${statusColors[status]}` }}>
+          <h2 style={styles.cardTitle}>État du sol</h2>
+
+          <div style={styles.stateContainer}>
+            <div style={styles.jaugeBox}>
+              <CircularProgressbar
+                value={latest ? latest.value : 0}
+                text={`${latest ? latest.value : "--"}%`}
+                styles={buildStyles({
+                  pathColor: statusColors[status],
+                  textColor: "#222",
+                  trailColor: "#eee",
+                })}
+              />
+            </div>
+
+            <div>
+              {latest ? (
+                <>
+                  <p><strong>Capteur :</strong> {latest.sensor_name}</p>
+                  <p><strong>Date :</strong> {new Date(latest.created_at).toLocaleString()}</p>
+                  <p><strong>Pompe :</strong> {latest.relay ? "💧 Active" : "⛔ Off"}</p>
+
+                  <h3 style={{ color: statusColors[status], marginTop: 10 }}>
+                    {status === "danger" && "🚨 Sol très sec – Alerte !"}
+                    {status === "warning" && "⚠️ Sol sec – Arrosage en cours"}
+                    {status === "good" && "✅ Humidité normale"}
+                    {status === "wet" && "💧 Sol trop humide"}
+                  </h3>
+                </>
+              ) : (
+                <p>Chargement...</p>
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* INFORMATIONS */}
-        <div>
-          <h2>État du Sol :</h2>
-          {latest ? (
-            <>
-              <p>
-                <strong>Capteur :</strong> {latest.sensor_name}
-              </p>
-              <p>
-                <strong>Date :</strong>{" "}
-                {new Date(latest.created_at).toLocaleString()}
-              </p>
-              <p>
-                <strong>Pompe :</strong>{" "}
-                {latest.relay ? "💧 Active" : "⛔ Désactivée"}
-              </p>
+        {/* STATISTIQUES */}
+        <div style={styles.statsGrid}>
+          <div style={styles.statCard}>
+            <h3>Moyenne</h3>
+            <p style={styles.statValue}>{stats.avg}%</p>
+          </div>
+          <div style={styles.statCard}>
+            <h3>Minimum</h3>
+            <p style={styles.statValue}>{stats.min}%</p>
+          </div>
+          <div style={styles.statCard}>
+            <h3>Maximum</h3>
+            <p style={styles.statValue}>{stats.max}%</p>
+          </div>
+        </div>
 
-              <h3 style={{ color: statusColors[status] }}>
-                {status === "danger" && "🚨 Sol très sec – Alerte !"}
-                {status === "warning" && "⚠️ Sol sec – Arrosage en cours"}
-                {status === "good" && "✅ Humidité normale – Tout va bien"}
-                {status === "wet" && "💧 Sol trop humide – Pompe arrêtée"}
-              </h3>
-            </>
+        {/* GRAPHIQUE */}
+        <div style={styles.card}>
+          <h2 style={styles.cardTitle}>Évolution de l'humidité</h2>
+          <Line data={chartData} options={chartOptions} />
+        </div>
+
+        {/* HISTORIQUE */}
+        <div style={styles.card}>
+          <h2 style={styles.cardTitle}>Historique Récent</h2>
+
+          <table style={styles.table}>
+            <thead>
+              <tr>
+                <th>Heure</th>
+                <th>Valeur (%)</th>
+                <th>Pompe</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.slice(-10).map((h, i) => (
+                <tr key={i}>
+                  <td>{new Date(h.created_at).toLocaleTimeString()}</td>
+                  <td>{h.value}</td>
+                  <td>{h.relay ? "💧" : "⛔"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* MÉTÉO */}
+        <div style={styles.card}>
+          <h2 style={styles.cardTitle}>Prévisions Météo</h2>
+
+          {!weather ? (
+            <p>Chargement...</p>
           ) : (
-            <p>En attente des premières données...</p>
+            <div style={styles.weatherRow}>
+              <img
+                src={`https://openweathermap.org/img/wn/${weather.icon}@2x.png`}
+                alt=""
+              />
+              <p>📍 {weather.city}</p>
+              <p>🌡️ {weather.temperature}°C</p>
+              <p>💧 {weather.humidity}%</p>
+              <p>💨 {weather.wind} km/h</p>
+              <p>⛅ {weather.description}</p>
+            </div>
           )}
         </div>
       </div>
-
-      {/* GRAPHIQUE */}
-      <div style={{
-        marginTop: "40px",
-        padding: "20px",
-        backgroundColor: "#fff",
-        borderRadius: "15px",
-        boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
-      }}>
-        <h2 style={{ marginBottom: "10px" }}>Évolution de l'humidité</h2>
-        <Line data={chartData} options={chartOptions} />
-      </div>
-
     </div>
   );
 }
+
+const styles = {
+  page: {
+    fontFamily: "Roboto, sans-serif",
+    backgroundColor: "#f5faf6",
+    minHeight: "100vh",
+    padding: "20px",
+  },
+
+  navbar: {
+    backgroundColor: "#2d6a4f",
+    padding: "15px",
+    borderRadius: "12px",
+    textAlign: "center",
+    marginBottom: "25px",
+    color: "white",
+    boxShadow: "0 4px 10px rgba(0,0,0,0.15)",
+  },
+
+  navTitle: { fontSize: "1.8rem", fontWeight: "bold" },
+
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "1fr",
+    gap: "25px",
+  },
+
+  card: {
+    backgroundColor: "white",
+    padding: "20px",
+    borderRadius: "15px",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+  },
+
+  cardTitle: {
+    marginBottom: "15px",
+    fontSize: "1.4rem",
+    color: "#2d6a4f",
+  },
+
+  stateContainer: { display: "flex", gap: "25px" },
+  jaugeBox: { width: "140px" },
+
+  statsGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(3, 1fr)",
+    gap: "15px",
+  },
+
+  statCard: {
+    backgroundColor: "white",
+    padding: "15px",
+    borderRadius: "12px",
+    textAlign: "center",
+    boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
+  },
+
+  statValue: { fontSize: "1.8rem", fontWeight: "bold", color: "#2d6a4f" },
+
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
+  },
+
+  weatherRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: "20px",
+    fontSize: "1.2rem",
+  },
+};
 
 export default App;
