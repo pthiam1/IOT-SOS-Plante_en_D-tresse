@@ -27,6 +27,11 @@ int buzzerPin = 8;
 const unsigned int beepFreq = 2000;   // Fréquence du bip en Hz
 const unsigned long beepDuration = 200; // Durée du bip en ms
 
+// Hystérésis et protection de la pompe
+const int hysteresis = 5; // en pourcentage, évite les basculements fréquents
+const unsigned long minPumpOnMs = 5000UL; // durée minimale d'activation de la pompe en ms
+unsigned long lastRelayToggleTime = 0;
+
 // Seuils en pourcentage
 int seuilBas = 40;    // sous 40% -> sol sec
 int seuilHaut = 70;   // au-dessus de 70% -> bien arrosé
@@ -53,31 +58,31 @@ void setColor(int r, int g, int b) {
 }
 
 // Mélodie (Twinkle Twinkle) pour le buzzer entre les deux seuils
-const int melody[] = {
-  262, 262, 392, 392, 440, 440,
-  392, 0,
-  349, 349, 330, 330, 294, 294, 262
-};
-const int noteDurations[] = {
-  400, 400, 400, 400, 400, 400, 800, 400,
-  400, 400, 400, 400, 400, 400, 800
-};
-const int melodyLength = sizeof(melody) / sizeof(melody[0]);
+// const int melody[] = {
+//   262, 262, 392, 392, 440, 440,
+//   392, 0,
+//   349, 349, 330, 330, 294, 294, 262
+// };
+// const int noteDurations[] = {
+//   400, 400, 400, 400, 400, 400, 800, 400,
+//   400, 400, 400, 400, 400, 400, 800
+// };
+// const int melodyLength = sizeof(melody) / sizeof(melody[0]);
 
-void playMelody() {
-  for (int i = 0; i < melodyLength; ++i) {
-    int note = melody[i];
-    int dur = noteDurations[i];
-    if (note == 0) {
-      delay(dur); // pause
-    } else {
-      tone(buzzerPin, note);
-      delay(dur);
-      noTone(buzzerPin);
-    }
-    delay(50); // court silence entre notes
-  }
-}
+// void playMelody() {
+//   for (int i = 0; i < melodyLength; ++i) {
+//     int note = melody[i];
+//     int dur = noteDurations[i];
+//     if (note == 0) {
+//       delay(dur); // pause
+//     } else {
+//       tone(buzzerPin, note);
+//       delay(dur);
+//       noTone(buzzerPin);
+//     }
+//     delay(50); // court silence entre notes
+//   }
+// }
 
 void loop() {
   int value = analogRead(sensorPin);
@@ -87,42 +92,55 @@ void loop() {
   humidityPercent = constrain(humidityPercent, 0, 100);
 
   // --- Gestion de l’état du sol et du buzzer ---
-  if (humidityPercent < seuilBas) {
-    // Sol trop sec : alerte buzzer + arrosage
-    setColor(255, 0, 0);           // Rouge
-    // Activer le relais pour la pompe
-    setRelay(true);                // Arrosage activé
-
-    // Alerte : 3 bips courts
+  unsigned long now = millis();
+if (humidityPercent < 20) {
+   // Alerte : 3 bips courts
     for (int i = 0; i < 3; ++i) {
       tone(buzzerPin, beepFreq);
       delay(beepDuration);
       noTone(buzzerPin);
       delay(100);
     }
-  }
-  else if (humidityPercent <= seuilHaut) {
-    // Entre les seuils : mélodie (indique état correct)
-  setColor(0, 255, 0);           // Vert
-  setRelay(false);               // Arrosage OFF
-    // activation du module
+}
+  if (humidityPercent < seuilBas) {
+    // Sol trop sec : alerte buzzer + arrosage
+    setColor(255, 0, 0);           // Rouge
+    // Activer le relais pour la pompe si pas déjà activé
+    if (!relayState) {
+      setRelay(true);                // Arrosage activé
+      lastRelayToggleTime = now;
+    }
 
-    playMelody();
+   
   }
   else {
-    // Trop humide : pas de buzzer
-  setColor(0, 0, 255);           // Bleu
-  setRelay(false);
-    noTone(buzzerPin);
-    digitalWrite(buzzerPin, LOW);
+    // Si la pompe est active, autoriser son arrêt uniquement après la durée minimale
+    if (relayState) {
+      bool humidityOK = (humidityPercent > (seuilBas + hysteresis));
+      bool minTimePassed = (now - lastRelayToggleTime >= minPumpOnMs);
+      if (humidityOK && minTimePassed) {
+        setRelay(false);
+        lastRelayToggleTime = now;
+      }
+    }
+
+    if (humidityPercent <= seuilHaut) {
+      // Entre les seuils : mélodie (indique état correct)
+      setColor(0, 255, 0);           // Vert
+      // playMelody();
+    }
+    else {
+      // Trop humide : pas de buzzer
+      setColor(0, 0, 255);           // Bleu
+      noTone(buzzerPin);
+      digitalWrite(buzzerPin, LOW);
+    }
   }
 
-  // Envoi JSON vers Node.js (ajout de l'état du relais)
-  Serial.print("{\"sensor\":\"humidity\", \"value\": ");
-  Serial.print(humidityPercent);
-  Serial.print(", \"relay\": ");
-  if (relayState) Serial.print("true"); else Serial.print("false");
-  Serial.println("}");
+  // Envoi JSON vers Node.js (une seule écriture atomique pour éviter la corruption)
+  char buf[96];
+  snprintf(buf, sizeof(buf), "{\"sensor\":\"humidity\",\"value\":%d,\"relay\":%s}", humidityPercent, relayState ? "true" : "false");
+  Serial.println(buf);
 
   delay(1000);
 }

@@ -77,39 +77,96 @@ wss.on("connection", () => console.log("Client WebSocket connecté"));
 
 // --- PORT SÉRIE ---
 const serialPath = process.env.SERIAL_PORT || '/dev/ttyACM1';
-const baudRate = 9600;
+const baudRate = parseInt(process.env.SERIAL_BAUD || '9600', 10);
 
-console.log(`Connexion au port série ${serialPath} @ ${baudRate}`);
+// Delais pour tolérer un démarrage rapide du conteneur Docker
+const startupDelayMs = parseInt(process.env.SERIAL_STARTUP_DELAY || '1500', 10); // attendre avant d'ouvrir le port
+const reconnectDelayMs = parseInt(process.env.SERIAL_RECONNECT_DELAY || '2000', 10);
 
-const port = new SerialPort({ path: serialPath, baudRate }, err => {
-  if (err) console.error("Erreur ouverture port série :", err.message);
-});
+console.log(`(Serial) will connect to ${serialPath} @ ${baudRate} after ${startupDelayMs}ms`);
 
-const parser = port.pipe(new ReadlineParser({ delimiter: '\n' }));
+let port = null;
+let parser = null;
+let portOpening = false;
 
-parser.on("data", async line => {
-  line = line.trim();
-  if (!line.startsWith("{")) return console.warn("Fragment ignoré :", line);
+function attachParser(p) {
+  parser = p.pipe(new ReadlineParser({ delimiter: '\n' }));
 
-  console.log("Reçu du port série:", line);
+  parser.on('data', async rawLine => {
+    const line = rawLine.trim();
+    if (!line.startsWith('{')) return console.warn('Fragment ignoré :', line);
 
+    console.log('Reçu du port série:', line);
+
+    try {
+      const { sensor, value, relay } = JSON.parse(line);
+      if (sensor !== 'humidity') return;
+      if (isNaN(value)) return;
+
+      const result = await pool.query(
+        `INSERT INTO sensor_data(sensor_name, value, relay)
+         VALUES ($1, $2, $3) RETURNING *`,
+        [sensor, value, relay]
+      );
+
+      const row = result.rows[0];
+      broadcast({ type: 'new_value', payload: row });
+    } catch (err) {
+      console.error('Erreur parsing JSON:', err.message || err);
+      console.debug('Ligne brute invalide:', line);
+    }
+  });
+
+  parser.on('error', err => {
+    console.error('Parser error:', err);
+  });
+}
+
+async function openSerial() {
+  if (portOpening) return;
+  portOpening = true;
   try {
-    const { sensor, value, relay } = JSON.parse(line);
+    await new Promise(r => setTimeout(r, startupDelayMs));
 
-    if (sensor !== "humidity") return;
-    if (isNaN(value)) return;
+    console.log(`Tentative d'ouverture du port série ${serialPath}`);
+    port = new SerialPort({ path: serialPath, baudRate, autoOpen: false });
 
-    const result = await pool.query(
-      `INSERT INTO sensor_data(sensor_name, value, relay)
-       VALUES ($1, $2, $3) RETURNING *`,
-      [sensor, value, relay]
-    );
+    port.open(err => {
+      portOpening = false;
+      if (err) {
+        console.error('Erreur ouverture port série :', err.message);
+        scheduleReconnect();
+        return;
+      }
 
-    const row = result.rows[0];
+      console.log('Port série ouvert.');
+      attachParser(port);
+    });
 
-    broadcast({ type: "new_value", payload: row });
+    port.on('close', () => {
+      console.warn('Port série fermé. Reconnexion dans', reconnectDelayMs, 'ms');
+      scheduleReconnect();
+    });
 
-  } catch (err) {
-    console.error("Erreur parsing JSON:", err);
+    port.on('error', err => {
+      console.error('Erreur port série:', err.message || err);
+      // on ferme et on reconnecte
+      try { port.close(); } catch (e) {}
+    });
+  } catch (e) {
+    portOpening = false;
+    console.error('openSerial caught error:', e);
+    scheduleReconnect();
   }
-});
+}
+
+function scheduleReconnect() {
+  try {
+    if (parser) { parser.removeAllListeners(); parser = null; }
+    if (port) { try { port.removeAllListeners(); port = null; } catch (e) {} }
+  } catch (e) {}
+  setTimeout(() => openSerial(), reconnectDelayMs);
+}
+
+// Démarrer la connexion série
+openSerial();
