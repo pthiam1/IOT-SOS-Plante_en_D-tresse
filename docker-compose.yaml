@@ -24,11 +24,11 @@ services:
       POSTGRES_PASSWORD: pass
       POSTGRES_DB: sensors
       POSTGRES_PORT: 5432
-      SERIAL_PORT: /dev/ttyACM1
+      SERIAL_PORT: /dev/ttyACM0
     ports:
       - "3000:3000"
     devices:
-      - "/dev/ttyACM1:/dev/ttyACM1"
+      - "/dev/ttyACM0:/dev/ttyACM0"
   frontend:
     build: ./frontend
     container_name: frontend
