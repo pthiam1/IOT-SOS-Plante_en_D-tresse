@@ -29,10 +29,13 @@ services:
       - "3000:3000"
     devices:
       - "/dev/ttyACM0:/dev/ttyACM0"
+    # Allow access to serial devices (dialout) — useful on many Linux hosts
+    group_add:
+      - dialout
   frontend:
     build: ./frontend
     container_name: frontend
-    depends_on:
+    depends_on:                             
       - api
     ports:
       - "5173:5173"
