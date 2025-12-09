@@ -73,7 +73,50 @@ function broadcast(obj) {
   wss.clients.forEach(c => c.readyState === 1 && c.send(msg));
 }
 
-wss.on("connection", () => console.log("Client WebSocket connecté"));
+wss.on("connection", (socket) => {
+  console.log("Client WebSocket connecté");
+
+  socket.on("message", (raw) => {
+    try {
+      const msg = JSON.parse(raw);
+      
+      // Recevoir les settings mis à jour via WebSocket
+      if (msg.type === "settings_update" && msg.payload) {
+        console.log("📨 Settings reçus via WebSocket:", msg.payload);
+        
+        // Fusionner avec les settings courants
+        currentSettings = Object.assign(currentSettings, msg.payload);
+        
+        // Envoyer immédiatement à l'Arduino
+        sendSettingsToSerial(currentSettings);
+        
+        // Broadcaster à tous les clients
+        broadcast({ type: "settings_update", payload: currentSettings });
+        console.log("📤 Settings broadcastés aux clients");
+      }
+      
+      // Ancien format: command avec action/value
+      if (msg.type === "command" && msg.payload) {
+        const { action, value } = msg.payload;
+
+        // Broadcast éventuel vers les autres clients
+        broadcast({ type: "command", payload: msg.payload });
+
+        // forward to serial if port open
+        if (port && port.isOpen) {
+          if (action === "BUZZER") port.write(`BUZZER:${value}\n`);
+          else if (action === "AUTO_WATER") port.write(`AUTO_WATER:${value}\n`);
+          else if (action === "MIN") port.write(`MIN:${value}\n`);
+          else if (action === "MAX") port.write(`MAX:${value}\n`);
+        }
+      }
+    } catch (err) {
+      console.warn("WS message error", err);
+    }
+  });
+
+  socket.on("close", () => console.log("Client WS déconnecté"));
+});
 
 // --- PORT SÉRIE ---
 const serialPath = process.env.SERIAL_PORT || '/dev/ttyACM1';
@@ -141,6 +184,13 @@ async function openSerial() {
 
       console.log('Port série ouvert.');
       attachParser(port);
+
+      // Dès que le port est ouvert, renvoyer les settings courants
+      try {
+        sendSettingsToSerial(currentSettings);
+      } catch (e) {
+        console.warn('Erreur en envoyant les settings au port après ouverture:', e && e.message ? e.message : e);
+      }
     });
 
     port.on('close', () => {
@@ -170,3 +220,66 @@ function scheduleReconnect() {
 
 // Démarrer la connexion série
 openSerial();
+
+// helper: envoie les settings simples (BUZZER/AUTO_WATER/MIN/MAX) au port série si disponible
+function sendSettingsToSerial(settings) {
+  if (!settings || !port) return;
+  try {
+    if (port && port.isOpen) {
+      if (typeof settings.buzzerEnabled === 'boolean') {
+        const cmd = `BUZZER:${settings.buzzerEnabled ? 1 : 0}\n`;
+        port.write(cmd);
+        console.log(`📢 → Arduino [Buzzer] ${settings.buzzerEnabled ? "ACTIVÉ" : "DÉSACTIVÉ"}`);
+      }
+      if (typeof settings.autoWatering === 'boolean') {
+        const cmd = `AUTO_WATER:${settings.autoWatering ? 1 : 0}\n`;
+        port.write(cmd);
+        console.log(`💧 → Arduino [Arrosage] ${settings.autoWatering ? "ACTIVÉ" : "DÉSACTIVÉ"}`);
+      }
+      if (typeof settings.min === 'number') {
+        const cmd = `MIN:${settings.min}\n`;
+        port.write(cmd);
+        console.log(`📊 → Arduino [Seuil Min] ${settings.min}%`);
+      }
+      if (typeof settings.max === 'number') {
+        const cmd = `MAX:${settings.max}\n`;
+        port.write(cmd);
+        console.log(`📊 → Arduino [Seuil Max] ${settings.max}%`);
+      }
+    } else {
+      console.log('⏳ Port série non ouvert: settings mis en mémoire, seront envoyés à l\'ouverture.');
+    }
+  } catch (err) {
+    console.warn("❌ Impossible d'envoyer paramètres série:", err && err.message ? err.message : err);
+  }
+}
+
+// --- SETTINGS: endpoint pour recevoir paramètres depuis le frontend ---
+let currentSettings = { notifications: true, min: 20, max: 70, buzzerEnabled: true, autoWatering: true };
+
+app.get('/api/settings', (req, res) => {
+  res.json(currentSettings);
+});
+
+app.post('/api/settings', (req, res) => {
+  const body = req.body || {};
+  
+  console.log("📨 Settings reçus via HTTP POST:", body);
+  
+  // merge minimalement
+  currentSettings = Object.assign(currentSettings, body);
+
+  // broadcast aux clients websocket
+  broadcast({ type: 'settings_update', payload: currentSettings });
+  console.log("📤 Settings broadcastés aux clients WebSocket");
+
+  // si le port série est ouvert, envoyer des commandes simples en texte
+  try {
+    // déléguer à la fonction d'envoi qui gère l'état du port
+    sendSettingsToSerial(currentSettings);
+  } catch (err) {
+    console.warn("❌ Impossible d'envoyer paramètres série:", err.message || err);
+  }
+
+  res.json({ ok: true, settings: currentSettings });
+});
