@@ -1,151 +1,331 @@
-/*
-  Theme & minimal utility set
-  This file provides a lightweight theme and a small subset of utility classes
-  used by the app so it looks good without Tailwind. It's not a full Tailwind
-  replacement but covers the classes used in the components.
-*/
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-:root {
-  /* Light theme (defaults) */
-  --primary: 222 47% 52%;        /* blue */
-  --foreground: 212 18% 18%;     /* dark text */
-  --muted: 210 94% 98%;          /* light panel */
-  --muted-foreground: 210 10% 45%;
-  --card: 210 94% 100%;
-  --bg: 220 50% 98%;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-  --good: 145 63% 35%;           /* green */
-  --warning: 39 100% 45%;        /* orange */
-  --danger: 357 72% 48%;         /* red */
-  --accent: 260 80% 48%;         /* purple */
-  --wet: 200 90% 45%;            /* light blue */
+@layer base {
+  :root {
+    --background: 145 25% 96%;
+    --foreground: 150 45% 8%;
 
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
-  color-scheme: light;
-  color: hsl(var(--foreground));
-  background-color: hsl(var(--bg));
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+    --card: 0 0% 100%;
+    --card-foreground: 150 45% 8%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 150 45% 8%;
+
+    --primary: 152 55% 35%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 145 20% 92%;
+    --secondary-foreground: 150 45% 15%;
+
+    --muted: 145 15% 90%;
+    --muted-foreground: 145 10% 42%;
+
+    --accent: 195 85% 48%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 70% 52%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 145 18% 88%;
+    --input: 145 18% 88%;
+    --ring: 152 55% 35%;
+
+    --radius: 1rem;
+
+    /* Semantic colors for plant status */
+    --good: 152 55% 42%;
+    --warning: 40 90% 52%;
+    --danger: 0 70% 52%;
+    --wet: 195 85% 48%;
+
+    /* Glass & shadows */
+    --glass-bg: 0 0% 100% / 0.75;
+    --glass-border: 0 0% 100% / 0.5;
+    --shadow-color: 150 30% 20%;
+  }
+
+  .dark {
+    --background: 155 35% 7%;
+    --foreground: 145 20% 95%;
+
+    --card: 155 30% 11%;
+    --card-foreground: 145 20% 95%;
+
+    --popover: 155 30% 11%;
+    --popover-foreground: 145 20% 95%;
+
+    --primary: 152 50% 50%;
+    --primary-foreground: 155 35% 7%;
+
+    --secondary: 155 25% 16%;
+    --secondary-foreground: 145 20% 90%;
+
+    --muted: 155 20% 18%;
+    --muted-foreground: 145 12% 58%;
+
+    --accent: 195 80% 55%;
+    --accent-foreground: 155 35% 7%;
+
+    --destructive: 0 62% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 155 22% 18%;
+    --input: 155 22% 18%;
+    --ring: 152 50% 50%;
+
+    --good: 152 50% 50%;
+    --warning: 40 85% 55%;
+    --danger: 0 62% 55%;
+    --wet: 195 80% 55%;
+
+    --glass-bg: 155 30% 12% / 0.8;
+    --glass-border: 155 30% 20% / 0.5;
+    --shadow-color: 0 0% 0%;
+  }
 }
 
-/* Dark theme: add the class "dark" on <html> to enable */
-.dark {
-  --primary: 222 47% 62%;
-  --foreground: 210 16% 96%;     /* near-white */
-  --muted: 216 12% 10%;
-  --muted-foreground: 210 10% 70%;
-  --card: 216 14% 8%;
-  --bg: 216 12% 6%;
-  color-scheme: dark;
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    background-image: 
+      radial-gradient(ellipse 80% 50% at 50% -20%, hsl(var(--primary) / 0.08), transparent),
+      radial-gradient(ellipse 60% 40% at 80% 100%, hsl(var(--accent) / 0.06), transparent);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
 }
 
-/* Basic page layout */
-html, body, #root {
-  height: 100%;
+@layer components {
+  .glass-card {
+    @apply rounded-2xl border backdrop-blur-xl transition-all duration-300;
+    background: linear-gradient(
+      145deg,
+      hsl(var(--glass-bg)),
+      hsl(var(--card) / 0.6)
+    );
+    border-color: hsl(var(--glass-border));
+    box-shadow: 
+      0 4px 24px -4px hsl(var(--shadow-color) / 0.1),
+      0 0 0 1px hsl(var(--glass-border));
+  }
+
+  .glass-card:hover {
+    box-shadow: 
+      0 8px 32px -4px hsl(var(--shadow-color) / 0.15),
+      0 0 0 1px hsl(var(--glass-border)),
+      0 0 40px -10px hsl(var(--primary) / 0.1);
+    transform: translateY(-2px);
+  }
+
+  .gradient-text {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(
+      135deg,
+      hsl(var(--primary)) 0%,
+      hsl(var(--accent)) 100%
+    );
+  }
+
+  .nav-gradient {
+    background: linear-gradient(
+      135deg,
+      hsl(var(--primary)) 0%,
+      hsl(152 45% 28%) 100%
+    );
+  }
+
+  .status-good {
+    color: hsl(var(--good));
+    background: hsl(var(--good) / 0.12);
+  }
+
+  .status-warning {
+    color: hsl(var(--warning));
+    background: hsl(var(--warning) / 0.12);
+  }
+
+  .status-danger {
+    color: hsl(var(--danger));
+    background: hsl(var(--danger) / 0.12);
+  }
+
+  .status-wet {
+    color: hsl(var(--wet));
+    background: hsl(var(--wet) / 0.12);
+  }
+
+  .btn-connect {
+    @apply px-4 py-2 rounded-xl font-semibold text-sm transition-all duration-300;
+  }
+
+  .btn-connect-active {
+    @apply btn-connect;
+    background: linear-gradient(135deg, hsl(var(--good)) 0%, hsl(152 50% 35%) 100%);
+    color: hsl(0 0% 100%);
+    box-shadow: 0 4px 16px hsl(var(--good) / 0.3);
+  }
+
+  .btn-connect-inactive {
+    @apply btn-connect;
+    background: hsl(var(--muted));
+    color: hsl(var(--muted-foreground));
+  }
+
+  .btn-connect-inactive:hover {
+    background: hsl(var(--secondary));
+    box-shadow: 0 4px 16px hsl(var(--shadow-color) / 0.1);
+  }
+
+  .input-styled {
+    @apply w-full rounded-xl border bg-background/50 px-4 py-3 text-foreground transition-all duration-200;
+    @apply focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary;
+  }
+
+  .btn-primary {
+    @apply w-full py-3 rounded-xl font-semibold transition-all duration-300;
+    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(152 45% 28%) 100%);
+    color: hsl(var(--primary-foreground));
+    box-shadow: 0 4px 16px hsl(var(--primary) / 0.25);
+  }
+
+  .btn-primary:hover {
+    box-shadow: 0 6px 24px hsl(var(--primary) / 0.35);
+    transform: translateY(-1px);
+  }
+
+  .btn-primary:active {
+    transform: translateY(0);
+  }
+
+  .btn-toggle {
+    @apply px-5 py-2 rounded-xl font-medium text-sm transition-all duration-300;
+  }
+
+  .btn-toggle-on {
+    @apply btn-toggle;
+    background: linear-gradient(135deg, hsl(var(--good)) 0%, hsl(152 50% 35%) 100%);
+    color: hsl(0 0% 100%);
+    box-shadow: 0 4px 12px hsl(var(--good) / 0.3);
+  }
+
+  .btn-toggle-off {
+    @apply btn-toggle;
+    background: hsl(var(--muted));
+    color: hsl(var(--muted-foreground));
+  }
+
+  .alert-banner {
+    @apply p-5 rounded-2xl border transition-all duration-300;
+    background: linear-gradient(135deg, hsl(var(--danger)) 0%, hsl(0 65% 45%) 100%);
+    color: hsl(0 0% 100%);
+    border-color: hsl(var(--danger) / 0.5);
+    box-shadow: 0 8px 32px hsl(var(--danger) / 0.3);
+    animation: pulse-alert 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-alert {
+    0%, 100% { box-shadow: 0 8px 32px hsl(var(--danger) / 0.3); }
+    50% { box-shadow: 0 8px 48px hsl(var(--danger) / 0.5); }
+  }
+
+  .weather-card {
+    @apply glass-card p-6;
+    background: linear-gradient(
+      145deg,
+      hsl(var(--card) / 0.9),
+      hsl(var(--accent) / 0.05)
+    );
+  }
+
+  .table-header {
+    @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider;
+    color: hsl(var(--muted-foreground));
+    background: hsl(var(--muted) / 0.5);
+  }
+
+  .table-cell {
+    @apply px-4 py-4 text-sm;
+  }
+
+  .table-row {
+    @apply transition-colors duration-200;
+    border-bottom: 1px solid hsl(var(--border) / 0.5);
+  }
+
+  .table-row:hover {
+    background: hsl(var(--muted) / 0.3);
+  }
+
+  .stat-card {
+    @apply glass-card p-5 relative overflow-hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    @apply absolute top-0 right-0 w-24 h-24 rounded-full;
+    background: radial-gradient(circle, hsl(var(--primary) / 0.1) 0%, transparent 70%);
+    transform: translate(30%, -30%);
+  }
+
+  .section-title {
+    @apply text-xl font-bold flex items-center gap-3 mb-5;
+    color: hsl(var(--foreground));
+  }
+
+  .section-icon {
+    @apply text-2xl;
+    filter: drop-shadow(0 2px 4px hsl(var(--primary) / 0.2));
+  }
 }
-body {
-  margin: 0;
-  min-width: 320px;
-  font-size: 16px;
-  line-height: 1.4;
-  background: hsl(var(--bg));
-  color: hsl(var(--foreground));
+
+@layer utilities {
+  .animate-fade-in {
+    animation: fadeIn 0.5s ease-out forwards;
+  }
+
+  .animate-slide-up {
+    animation: slideUp 0.5s ease-out forwards;
+  }
+
+  .animate-float {
+    animation: float 4s ease-in-out infinite;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .text-good { color: hsl(var(--good)); }
+  .text-warning { color: hsl(var(--warning)); }
+  .text-danger { color: hsl(var(--danger)); }
+  .text-wet { color: hsl(var(--wet)); }
+  .text-accent { color: hsl(var(--accent)); }
+
+  .bg-good { background-color: hsl(var(--good)); }
+  .bg-warning { background-color: hsl(var(--warning)); }
+  .bg-danger { background-color: hsl(var(--danger)); }
+  .bg-wet { background-color: hsl(var(--wet)); }
 }
-
-/* Semantic utility classes used in the JSX */
-.min-h-screen { min-height: 100vh; }
-.p-4 { padding: 1rem; }
-.p-6 { padding: 1.5rem; }
-.pt-4 { padding-top: 1rem; }
-.mt-8 { margin-top: 2rem; }
-.rounded { border-radius: 0.375rem; }
-.rounded-lg { border-radius: 0.5rem; }
-.rounded-xl { border-radius: 0.75rem; }
-.shadow { box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
-.shadow-sm { box-shadow: 0 2px 8px rgba(0,0,0,0.18); }
-.hover\:shadow-lg:hover { box-shadow: 0 12px 36px rgba(0,0,0,0.45); }
-.text-center { text-align: center; }
-.text-sm { font-size: 0.875rem; }
-.text-xl { font-size: 1.125rem; }
-.text-2xl { font-size: 1.5rem; }
-.font-bold { font-weight: 700; }
-.font-medium { font-weight: 600; }
-.grid { display: grid; }
-.grid-cols-1 { grid-template-columns: 1fr; }
-.md\:grid-cols-2 { grid-template-columns: 1fr; }
-.lg\:grid-cols-3 { grid-template-columns: 1fr; }
-.gap-4 { gap: 1rem; }
-.gap-6 { gap: 1.5rem; }
-.flex { display:flex; }
-.items-center { align-items: center; }
-.justify-between { justify-content: space-between; }
-.justify-center { justify-content: center; }
-.gap-2 { gap: 0.5rem; }
-.gap-3 { gap: 0.75rem; }
-.overflow-x-auto { overflow-x: auto; }
-.border-t { border-top: 1px solid rgba(255,255,255,0.06); }
-.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-
-/* Color helpers (approximate Tailwind-like tokens used in components) */
-.bg-muted { background-color: hsl(var(--muted)); }
-.text-muted-foreground { color: hsl(var(--muted-foreground)); }
-.bg-primary { background-color: hsl(var(--primary)); }
-.text-primary-foreground { color: white; }
-.bg-card { background-color: hsl(var(--card)); }
-.text-accent { color: hsl(var(--accent)); }
-.text-destructive { color: hsl(var(--danger)); }
-.text-good { color: hsl(var(--good)); }
-.text-wet { color: hsl(var(--wet)); }
-.text-warning { color: hsl(var(--warning)); }
-.text-primary { color: hsl(var(--primary)); }
-
-/* small variants using Tailwind-like names with escaped slash where necessary */
-.bg-white\/5 { background-color: rgba(255,255,255,0.05); }
-.bg-white\/3 { background-color: rgba(255,255,255,0.08); }
-
-/* Buttons/styles */
-button {
-  border-radius: 0.5rem;
-  border: 1px solid transparent;
-  padding: 0.5rem 0.9rem;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-button:focus { outline: 2px solid rgba(99,102,241,0.3); }
-
-/* Responsive grid breakpoints: mimic md/lg
-   Note: these rules only affect the names used in the app (md:grid-cols-2, lg:grid-cols-3)
-*/
-@media (min-width: 768px) {
-  .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (min-width: 1024px) {
-  .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
-/* layout helpers */
-/* Default: stack; on md and up use 2fr/1fr columns */
-.layout-2-1 { grid-template-columns: 1fr; }
-@media (min-width: 768px) {
-  .md\:layout-2-1 { grid-template-columns: 2fr 1fr; }
-}
-
-/* Simple table styles */
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 0.5rem 1rem; }
-thead th { font-weight: 600; color: hsl(var(--muted-foreground)); background: transparent; }
-tbody tr:nth-child(even) { background: rgba(255,255,255,0.02); }
-
-/* Small helpers for text colors used in components */
-.text-muted { color: rgba(255,255,255,0.6); }
-
-/* Basic utility to center the app container (used by App.css) */
-.app-root { max-width: 1280px; margin: 0 auto; }
-
-/* Gris secondaire (gris-2) utilisé pour les titres secondaires
-  En mode clair -> gris foncé ; en mode sombre -> gris clair
-*/
-.text-gray-2 { color: rgba(33,37,41,0.6); }
-.dark .text-gray-2 { color: rgba(255,255,255,0.7); }
-
