@@ -18,9 +18,10 @@ export function StatusCard({ latest, settings }: StatusCardProps) {
   const min = settings?.min ?? 20;
   const max = settings?.max ?? 70;
   
-  let status: "danger" | "good" | "wet" | "unknown" = "unknown";
+  let status: "danger" | "warning" | "good" | "wet" | "unknown" = "unknown";
   if (latest) {
-    if (latest.value < min) status = "danger";
+    if (latest.value < min - 20) status = "danger";
+    else if (latest.value < min) status = "warning";
     else if (latest.value < max) status = "good";
     else status = "wet";
   }
@@ -28,9 +29,15 @@ export function StatusCard({ latest, settings }: StatusCardProps) {
   const config = {
     danger: { 
       color: "hsl(0, 70%, 52%)", 
-      label: `Sol trop sec ! (< ${min}%)`,
+      label: `Sol très sec ! (< ${min - 20}%)`,
       emoji: "🚨",
       bgClass: "status-danger"
+    },
+    warning: {
+      color: "hsl(36, 90%, 55%)", // orange
+      label: `Sol sec ! (${min - 20}–${min}%)`,
+      emoji: "⚠️",
+      bgClass: "status-warning"
     },
     good: { 
       color: "hsl(152, 55%, 42%)", 
