@@ -1,15 +1,44 @@
 // Remplacé Card par un conteneur Tailwind natif
 import { CircularProgressbar, buildStyles } from "react-circular-progressbar";
 import "react-circular-progressbar/dist/styles.css";
+import { useEffect, useState } from "react";
 // Utilisation d'un emoji pour éviter la dépendance à lucide-react
 
 export function StatusCard({ latest }) {
+  const [alertSettings, setAlertSettings] = useState({ min: 20, max: 70 });
+
+  // Charger les paramètres d'alerte depuis localStorage
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("sosplante:alertSettings");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.min !== undefined && parsed.max !== undefined) {
+          setAlertSettings({ min: parsed.min, max: parsed.max });
+        }
+      }
+    } catch (err) {
+      console.warn("Erreur chargement settings:", err);
+    }
+
+    // Écouter les changements de paramètres
+    const onChange = (e) => {
+      if (e.detail?.min !== undefined && e.detail?.max !== undefined) {
+        setAlertSettings({ min: e.detail.min, max: e.detail.max });
+      }
+    };
+    window.addEventListener("alertSettingsChanged", onChange);
+    return () => window.removeEventListener("alertSettingsChanged", onChange);
+  }, []);
+
+  const criticalThreshold = alertSettings.min - 20; // Alerte critique (danger)
+  
   const status = latest
-    ? latest.value < 20
+    ? latest.value < criticalThreshold 
       ? "danger"
-      : latest.value < 40
+      : latest.value < alertSettings.min
       ? "warning"
-      : latest.value < 70
+      : latest.value >= alertSettings.min && latest.value <= alertSettings.max
       ? "good"
       : "wet"
     : "unknown";
