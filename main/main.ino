@@ -84,36 +84,74 @@ void setColor(int r, int g, int b) {
 //   }
 // }
 
-void loop() {
-  int value = analogRead(sensorPin);
+// Ajout : flags contrôlables via la série
+bool buzzerEnabled = true;
+bool autoWateringEnabled = true;
 
+void loop() {
+  // 1. Lire les commandes série (non bloquant)
+  while (Serial.available()) {
+    String cmd = Serial.readStringUntil('\n');
+    cmd.trim();
+    if (cmd.length() == 0) continue;
+    if (cmd.startsWith("BUZZER:")) {
+      int v = cmd.substring(7).toInt();
+      buzzerEnabled = (v != 0);
+      if (!buzzerEnabled) {
+        noTone(buzzerPin);
+        digitalWrite(buzzerPin, LOW);
+      }
+    } else if (cmd.startsWith("AUTO_WATER:")) {
+      int v = cmd.substring(11).toInt();
+      autoWateringEnabled = (v != 0);
+      if (!autoWateringEnabled && relayState) {
+        setRelay(false);
+      }
+    } else if (cmd.startsWith("MIN:")) {
+      int v = cmd.substring(4).toInt();
+      if (v >= 0 && v <= 100) seuilBas = v;
+    } else if (cmd.startsWith("MAX:")) {
+      int v = cmd.substring(4).toInt();
+      if (v >= 0 && v <= 100) seuilHaut = v;
+    }
+  }
+
+  int value = analogRead(sensorPin);
   // Convertir en pourcentage (plage matérielle approximative 0..700)
   int humidityPercent = map(value, 700, 0, 100, 0);
   humidityPercent = constrain(humidityPercent, 0, 100);
 
-  // --- Gestion de l’état du sol et du buzzer ---
   unsigned long now = millis();
-if (humidityPercent < 20) {
-   // Alerte : 3 bips courts
-    for (int i = 0; i < 3; ++i) {
-      tone(buzzerPin, beepFreq);
-      delay(beepDuration);
-      noTone(buzzerPin);
-      delay(100);
+
+  // 2. Forcer arrêt immédiat si désactivé
+  if (!buzzerEnabled) {
+    noTone(buzzerPin);
+    digitalWrite(buzzerPin, LOW);
+  }
+  if (!autoWateringEnabled && relayState) {
+    setRelay(false);
+  }
+
+  // 3. Logique normale
+  if (humidityPercent < 20) {
+    if (buzzerEnabled) {
+      // Alerte : 3 bips courts
+      for (int i = 0; i < 3; ++i) {
+        tone(buzzerPin, beepFreq);
+        delay(beepDuration);
+        noTone(buzzerPin);
+        delay(100);
+      }
     }
-}
+  }
+
   if (humidityPercent < seuilBas) {
-    // Sol trop sec : alerte buzzer + arrosage
-    setColor(255, 0, 0);           // Rouge
-    // Activer le relais pour la pompe si pas déjà activé
-    if (!relayState) {
-      setRelay(true);                // Arrosage activé
+    setColor(255, 0, 0); // Rouge
+    if (autoWateringEnabled && !relayState) {
+      setRelay(true);
       lastRelayToggleTime = now;
     }
-
-   
-  }
-  else {
+  } else {
     // Si la pompe est active, autoriser son arrêt uniquement après la durée minimale
     if (relayState) {
       bool humidityOK = (humidityPercent > (seuilBas + hysteresis));
@@ -125,15 +163,14 @@ if (humidityPercent < 20) {
     }
 
     if (humidityPercent <= seuilHaut) {
-      // Entre les seuils : mélodie (indique état correct)
-      setColor(0, 255, 0);           // Vert
+      setColor(0, 255, 0); // Vert
       // playMelody();
-    }
-    else {
-      // Trop humide : pas de buzzer
-      setColor(0, 0, 255);           // Bleu
-      noTone(buzzerPin);
-      digitalWrite(buzzerPin, LOW);
+    } else {
+      setColor(0, 0, 255); // Bleu
+      if (buzzerEnabled) {
+        noTone(buzzerPin);
+        digitalWrite(buzzerPin, LOW);
+      }
     }
   }
 

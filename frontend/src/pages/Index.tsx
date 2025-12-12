@@ -5,6 +5,25 @@ import { HumidityChart } from "@/components/HumidityChart";
 import { HistoryTable } from "@/components/HistoryTable";
 import { AlertSettings } from "@/components/AlertSettings";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { WateringTimeline } from "@/components/WateringTimeline";
+import { extractWateringSessions } from "@/utils/wateringSessions";
+
+
+declare global {
+  interface Navigator {
+    serial: Serial;
+  }
+  interface Serial {
+    requestPort(): Promise<SerialPort>;
+    getPorts(): Promise<SerialPort[]>;
+  }
+  interface SerialPort {
+    open(options: { baudRate: number }): Promise<void>;
+    close(): Promise<void>;
+    readonly readable: ReadableStream | null;
+    readonly writable: WritableStream | null;
+  }
+}
 
 interface LatestData {
   value: number;
@@ -308,8 +327,13 @@ function Index() {
           </div>
         </div>
 
+    {/* Watering Timeline Chart */}
+        <WateringTimeline sessions={extractWateringSessions(history)} />
+
         {/* History Table */}
         <HistoryTable history={history} />
+
+    
 
         {/* Weather Card */}
         <div className="weather-card animate-slide-up" style={{ animationDelay: "500ms" }}>
