@@ -1,17 +1,3 @@
-# IOT-SOS Plante en Détresse
-
-
-
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
 
 # IOT - SOS Plante en Détresse
 
@@ -23,18 +9,13 @@ Ce dépôt contient :
 - le backend Node.js (lecture série, ingestion PostgreSQL, WebSocket) — dossier `backend/`
 - le frontend React (tableau de bord) — dossier `frontend/`
 
-## Branches importantes
-
-- `3-hardware-arduino` : branche contenant les évolutions hardware/firmware récentes (capteurs, relais, sortie JSON série).
-
----
 
 ## Contenu et architecture
 
 - Firmware (PlatformIO / Arduino) : lit un capteur analogique d'humidité, pilote un relais (pompe), un buzzer et des LEDs RGB. Envoie périodiquement des lignes JSON sur le port série.
 - Backend : écoute le port série, parse les lignes JSON (une ligne = un message complet), insère les données dans PostgreSQL et diffuse les valeurs en temps réel par WebSocket aux clients front.
 - Frontend : dashboard React qui affiche l'état actuel, l'historique, un graphe et des paramètres d'alerte.
-
+![alt text](image-1.png)
 ## Prérequis
 
 - Node.js 18+ et npm
@@ -42,39 +23,6 @@ Ce dépôt contient :
 - PlatformIO (pour builder/téléverser le firmware) ou l'IDE Arduino adapté
 - Un Arduino (ou compatible) connecté en USB et le capteur d'humidité, module relais et buzzer câblés comme dans `src/main.cpp`.
 
-## Démarrage rapide (développement)
-
-Pré-requis locaux : PostgreSQL en écoute, ou utiliser docker-compose (dans `backend/` ou à la racine si fourni).
-- SERIAL_STARTUP_DELAY : ms d'attente avant ouverture du port série (par défaut 1500)
-- DATABASE_URL : chaîne de connexion PostgreSQL (ex: postgres://user:pass@localhost:5432/iot)
-
-Exemple pour lancer le backend en dev :
-
-# IOT - SOS Plante en Détresse
-
-Un projet d'IoT pour surveiller l'humidité du sol d'une plante et activer un arrosage automatique (relais) lorsque nécessaire. Ce dépôt contient :
-
-- le firmware Arduino/PlatformIO (lecture capteur, gestion RGB, relais, buzzer) — dossier `main/` et `src/`
-- le backend Node.js (lecture série, ingestion PostgreSQL, WebSocket) — dossier `backend/`
-- le frontend React (tableau de bord) — dossier `frontend/`
-
-Branches importantes
-- `3-hardware-arduino` : branche contenant les évolutions hardware/firmware récentes (capteurs, relais, sortie JSON série).
-
----
-
-## Contenu et architecture
-
-- Firmware (PlatformIO / Arduino) : lit un capteur analogique d'humidité, pilote un relais (pompe), un buzzer et des LEDs RGB. Envoie périodiquement des lignes JSON sur le port série.
-- Backend : écoute le port série, parse les lignes JSON (une ligne = un message complet), insère les données dans PostgreSQL et diffuse les valeurs en temps réel par WebSocket aux clients front.
-- Frontend : dashboard React qui affiche l'état actuel, l'historique, un graphe et des paramètres d'alerte.
-
-## Prérequis
-
-- Node.js 18+ et npm
-- Docker & docker-compose (optionnel pour la base de données)
-- PlatformIO (pour builder/téléverser le firmware) ou l'IDE Arduino adapté
-- Un Arduino (ou compatible) connecté en USB et le capteur d'humidité, module relais et buzzer câblés comme dans `src/main.cpp`.
 
 ## Démarrage rapide (développement)
 
@@ -84,7 +32,7 @@ Pré-requis locaux : PostgreSQL en écoute, ou utiliser docker-compose (dans `ba
 
 ```bash
 # depuis la racine du projet
-docker-compose up -d db
+docker-compose up --build
 ```
 
 2) Backend : config & démarrage
