@@ -99,7 +99,7 @@ Le backend crée la table `sensor_data` si elle n'existe pas. Si vous appliquez 
 
 - Le frontend utilise un jeu minimal de classes CSS (défini dans `frontend/src/index.css`) pour reproduire des utilitaires de style sans Tailwind. Vous pouvez soit installer Tailwind et basculer, soit utiliser les classes existantes.
 - Le thème jour/nuit est commandé par la classe `dark` sur `<html>` (le bouton ThemeToggle la bascule automatiquement).
-![alt text](image.png)
+![alt text](image-2.png)
 
 ## Debug & dépannage
 
