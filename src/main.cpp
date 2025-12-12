@@ -102,9 +102,7 @@ void loop() {
     if (cmd.startsWith("BUZZER:")) {
       int v = cmd.substring(7).toInt();
       buzzerEnabled = (v != 0);
-    } else if (cmd.startsWith("AUTO_WATER:")) {
-      int v = cmd.substring(11).toInt();
-      autoWateringEnabled = (v != 0);
+    } else if (cmd.startsWith("AUTO_WATER:")) { 
       if (!autoWateringEnabled && relayState) {
         // arrêter la pompe si l'auto-arrosage est désactivé
         setRelay(false);
